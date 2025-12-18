@@ -1,0 +1,19 @@
+# WordPress
+wp-content/
+*.log
+
+# Environment
+.wp-env.override.json
+node_modules/
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+test-setup.php
