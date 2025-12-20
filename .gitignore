@@ -31,8 +31,8 @@ composer.lock
 /playwright-report/
 /playwright/.cache/
 
-# Package lock
-package-lock.json
+# Package lock (commit for reproducible builds)
+# package-lock.json
 
 # Build output (generated during release)
 build/
