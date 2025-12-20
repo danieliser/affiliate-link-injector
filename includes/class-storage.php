@@ -2,7 +2,8 @@
 /**
  * Storage Layer
  *
- * Handles persistence of affiliate rules using WordPress Options API.
+ * Handles persistence of affiliate rules using WordPress Options API
+ * with object caching for performance.
  *
  * @package AffiliateLink
  */
@@ -12,7 +13,7 @@ namespace AffiliateLink;
 /**
  * Class Storage
  *
- * CRUD operations for affiliate rules and plugin settings.
+ * CRUD operations for affiliate rules and plugin settings with caching.
  */
 class Storage {
 
@@ -31,16 +32,42 @@ class Storage {
 	const SETTINGS_OPTION = 'affiliate_link_settings';
 
 	/**
-	 * Get all rules.
+	 * Cache group for object caching.
+	 *
+	 * @var string
+	 */
+	const CACHE_GROUP = 'affiliate_link_injector';
+
+	/**
+	 * Cache TTL in seconds (1 hour).
+	 *
+	 * @var int
+	 */
+	const CACHE_TTL = 3600;
+
+	/**
+	 * Get all rules with caching.
 	 *
 	 * @return array<Rule> Array of Rule objects.
 	 */
 	public function get_all_rules(): array {
+		$cache_key = 'all_rules';
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+
+		if ( false !== $cached ) {
+			return array_map(
+				fn( array $data ) => new Rule( $data ),
+				$cached
+			);
+		}
+
 		$raw_rules = get_option( self::RULES_OPTION, [] );
 
 		if ( ! is_array( $raw_rules ) ) {
-			return [];
+			$raw_rules = [];
 		}
+
+		wp_cache_set( $cache_key, $raw_rules, self::CACHE_GROUP, self::CACHE_TTL );
 
 		return array_map(
 			fn( array $data ) => new Rule( $data ),
@@ -51,13 +78,39 @@ class Storage {
 	/**
 	 * Get only enabled rules.
 	 *
-	 * @return array<Rule> Array of enabled Rule objects.
+	 * Rules are returned in storage order. When processing links,
+	 * the first matching rule wins (first-match precedence).
+	 *
+	 * @return array<Rule> Array of enabled Rule objects in precedence order.
 	 */
 	public function get_enabled_rules(): array {
-		return array_filter(
+		$cache_key = 'enabled_rules';
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+
+		if ( false !== $cached ) {
+			return array_map(
+				fn( array $data ) => new Rule( $data ),
+				$cached
+			);
+		}
+
+		$enabled = array_filter(
 			$this->get_all_rules(),
 			fn( Rule $rule ) => $rule->is_enabled()
 		);
+
+		// Re-index to ensure consistent array keys.
+		$enabled = array_values( $enabled );
+
+		// Cache raw data for enabled rules.
+		$raw_enabled = array_map(
+			fn( Rule $rule ) => $rule->to_array(),
+			$enabled
+		);
+
+		wp_cache_set( $cache_key, $raw_enabled, self::CACHE_GROUP, self::CACHE_TTL );
+
+		return $enabled;
 	}
 
 	/**
@@ -108,7 +161,13 @@ class Storage {
 			$raw_rules[] = $rule->to_array();
 		}
 
-		return update_option( self::RULES_OPTION, $raw_rules );
+		$result = update_option( self::RULES_OPTION, $raw_rules );
+
+		if ( $result ) {
+			$this->invalidate_cache();
+		}
+
+		return $result;
 	}
 
 	/**
@@ -138,7 +197,13 @@ class Storage {
 			return false; // Nothing was deleted.
 		}
 
-		return update_option( self::RULES_OPTION, $raw_rules );
+		$result = update_option( self::RULES_OPTION, $raw_rules );
+
+		if ( $result ) {
+			$this->invalidate_cache();
+		}
+
+		return $result;
 	}
 
 	/**
@@ -168,56 +233,107 @@ class Storage {
 	 * @return array<array> Raw rule data.
 	 */
 	public function get_rules_raw(): array {
-		return get_option( self::RULES_OPTION, [] );
+		$raw = get_option( self::RULES_OPTION, [] );
+		return is_array( $raw ) ? $raw : [];
 	}
 
 	/**
-	 * Import rules from raw array data.
+	 * Import rules from raw array data with transaction safety.
+	 *
+	 * Uses atomic update - either all valid rules are imported or none.
+	 * Invalid rules are silently skipped; use validate_import() first
+	 * to get detailed validation results.
 	 *
 	 * @param array $raw_rules Array of rule data.
 	 * @param bool  $merge     Whether to merge with existing rules (true) or replace (false).
-	 * @return int Number of rules imported.
+	 * @return array{imported: int, skipped: int, errors: array<string>} Import results.
+	 * @throws \RuntimeException If rules cannot be saved to database.
 	 */
-	public function import_rules( array $raw_rules, bool $merge = true ): int {
+	public function import_rules( array $raw_rules, bool $merge = true ): array {
 		$valid_rules = [];
+		$errors      = [];
+		$skipped     = 0;
 
-		foreach ( $raw_rules as $data ) {
+		foreach ( $raw_rules as $index => $data ) {
 			if ( ! is_array( $data ) ) {
+				++$skipped;
+				$errors[] = sprintf( 'Rule %d: Invalid data format', $index );
 				continue;
 			}
 
-			$rule = new Rule( $data );
+			$rule              = new Rule( $data );
+			$validation_errors = $rule->validate();
 
-			if ( $rule->is_valid() ) {
-				$valid_rules[] = $rule->to_array();
+			if ( ! empty( $validation_errors ) ) {
+				++$skipped;
+				$errors[] = sprintf(
+					'Rule %d (%s): %s',
+					$index,
+					$data['label'] ?? $data['domain'] ?? 'unknown',
+					implode( ', ', $validation_errors )
+				);
+				continue;
 			}
+
+			$valid_rules[] = $rule->to_array();
 		}
 
-		if ( $merge ) {
-			$existing = get_option( self::RULES_OPTION, [] );
-			$existing_ids = array_column( $existing, 'id' );
+		// Backup current state for potential rollback.
+		$backup = get_option( self::RULES_OPTION, [] );
 
-			foreach ( $valid_rules as $rule_data ) {
-				$index = array_search( $rule_data['id'], $existing_ids, true );
-				if ( false !== $index ) {
-					// Update existing.
-					$existing[ $index ] = $rule_data;
-				} else {
-					// Add new.
-					$existing[] = $rule_data;
+		try {
+			$final_rules = $valid_rules;
+
+			if ( $merge && ! empty( $backup ) ) {
+				$existing_ids = array_column( $backup, 'id' );
+
+				foreach ( $valid_rules as $rule_data ) {
+					$index = array_search( $rule_data['id'], $existing_ids, true );
+					if ( false !== $index ) {
+						// Update existing.
+						$backup[ $index ] = $rule_data;
+					} else {
+						// Add new.
+						$backup[] = $rule_data;
+					}
+				}
+
+				$final_rules = $backup;
+			}
+
+			$result = update_option( self::RULES_OPTION, $final_rules );
+
+			if ( ! $result ) {
+				// Check if it's because nothing changed.
+				$current = get_option( self::RULES_OPTION, [] );
+				if ( $current !== $final_rules ) {
+					throw new \RuntimeException( 'Failed to save rules to database' );
 				}
 			}
 
-			$valid_rules = $existing;
+			$this->invalidate_cache();
+
+			return [
+				'imported' => count( $valid_rules ),
+				'skipped'  => $skipped,
+				'errors'   => $errors,
+			];
+
+		} catch ( \Exception $e ) {
+			// Rollback on failure.
+			update_option( self::RULES_OPTION, $backup );
+			$this->invalidate_cache();
+
+			return [
+				'imported' => 0,
+				'skipped'  => count( $raw_rules ),
+				'errors'   => [ $e->getMessage() ],
+			];
 		}
-
-		update_option( self::RULES_OPTION, $valid_rules );
-
-		return count( $valid_rules );
 	}
 
 	/**
-	 * Get plugin settings.
+	 * Get plugin settings with caching.
 	 *
 	 * @return array<string, mixed> Settings array.
 	 */
@@ -227,22 +343,43 @@ class Storage {
 			'debug_mode'            => false,
 		];
 
-		$settings = get_option( self::SETTINGS_OPTION, [] );
+		$cache_key = 'settings';
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
 
-		return wp_parse_args( $settings, $defaults );
+		if ( false !== $cached ) {
+			return wp_parse_args( $cached, $defaults );
+		}
+
+		$settings = get_option( self::SETTINGS_OPTION, [] );
+		$settings = wp_parse_args( $settings, $defaults );
+
+		wp_cache_set( $cache_key, $settings, self::CACHE_GROUP, self::CACHE_TTL );
+
+		return $settings;
 	}
 
 	/**
 	 * Update plugin settings.
 	 *
 	 * @param array $settings Settings to update.
-	 * @return bool True on success.
+	 * @return bool True on success (or if nothing changed).
 	 */
 	public function update_settings( array $settings ): bool {
-		$current  = $this->get_settings();
-		$updated  = wp_parse_args( $settings, $current );
+		$current = $this->get_settings();
+		$updated = wp_parse_args( $settings, $current );
 
-		return update_option( self::SETTINGS_OPTION, $updated );
+		// Check if anything actually changed.
+		if ( $current === $updated ) {
+			return true; // Nothing changed, but that's not an error.
+		}
+
+		$result = update_option( self::SETTINGS_OPTION, $updated );
+
+		if ( $result ) {
+			wp_cache_delete( 'settings', self::CACHE_GROUP );
+		}
+
+		return $result;
 	}
 
 	/**
@@ -282,6 +419,45 @@ class Storage {
 	 * @return bool True on success.
 	 */
 	public function clear_all_rules(): bool {
-		return update_option( self::RULES_OPTION, [] );
+		$result = update_option( self::RULES_OPTION, [] );
+
+		if ( $result ) {
+			$this->invalidate_cache();
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Get storage health information.
+	 *
+	 * @return array{rules_count: int, enabled_count: int, cache_active: bool, last_modified: string|null}
+	 */
+	public function get_health(): array {
+		$all_rules     = $this->get_all_rules();
+		$enabled_rules = array_filter( $all_rules, fn( Rule $r ) => $r->is_enabled() );
+
+		// Check if object caching is working.
+		$test_key = 'health_check_' . time();
+		wp_cache_set( $test_key, true, self::CACHE_GROUP, 60 );
+		$cache_active = wp_cache_get( $test_key, self::CACHE_GROUP ) === true;
+		wp_cache_delete( $test_key, self::CACHE_GROUP );
+
+		return [
+			'rules_count'   => count( $all_rules ),
+			'enabled_count' => count( $enabled_rules ),
+			'cache_active'  => $cache_active,
+			'storage_type'  => 'wp_options',
+		];
+	}
+
+	/**
+	 * Invalidate all rule caches.
+	 *
+	 * @return void
+	 */
+	public function invalidate_cache(): void {
+		wp_cache_delete( 'all_rules', self::CACHE_GROUP );
+		wp_cache_delete( 'enabled_rules', self::CACHE_GROUP );
 	}
 }

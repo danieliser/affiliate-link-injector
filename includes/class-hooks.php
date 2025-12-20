@@ -28,6 +28,13 @@ class Hooks {
 	private Processor $processor;
 
 	/**
+	 * Storage instance.
+	 *
+	 * @var Storage
+	 */
+	private Storage $storage;
+
+	/**
 	 * Whether we're currently processing (prevents infinite loops).
 	 *
 	 * @var bool
@@ -38,9 +45,11 @@ class Hooks {
 	 * Constructor.
 	 *
 	 * @param Processor $processor Processor instance.
+	 * @param Storage   $storage   Storage instance.
 	 */
-	public function __construct( Processor $processor ) {
+	public function __construct( Processor $processor, Storage $storage ) {
 		$this->processor = $processor;
+		$this->storage   = $storage;
 	}
 
 	/**
@@ -182,9 +191,7 @@ class Hooks {
 	 */
 	public function maybe_start_output_buffer(): void {
 		// Check if output buffer is enabled in settings.
-		$storage = new Storage();
-
-		if ( ! $storage->is_output_buffer_enabled() ) {
+		if ( ! $this->storage->is_output_buffer_enabled() ) {
 			return;
 		}
 
@@ -224,7 +231,7 @@ class Hooks {
 		}
 
 		$this->is_processing = true;
-		$result = $this->processor->process_content( $content );
+		$result              = $this->processor->process_content( $content );
 		$this->is_processing = false;
 
 		return $result;
@@ -240,12 +247,6 @@ class Hooks {
 		if ( is_admin() && ! wp_doing_ajax() ) {
 			return true;
 		}
-
-		// Skip for logged in admin users in preview mode (optional).
-		// Uncomment to allow admins to see original links.
-		// if ( current_user_can( 'manage_options' ) && is_preview() ) {
-		//     return true;
-		// }
 
 		// Skip feed requests.
 		if ( is_feed() ) {

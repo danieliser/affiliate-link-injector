@@ -80,6 +80,13 @@ class Rule {
 	private bool $include_subdomains;
 
 	/**
+	 * Tags for categorizing rules.
+	 *
+	 * @var array<string>
+	 */
+	private array $tags;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param array $data Rule configuration data.
@@ -88,12 +95,13 @@ class Rule {
 		$this->id                 = $data['id'] ?? wp_generate_uuid4();
 		$this->domain             = $this->sanitize_domain( $data['domain'] ?? '' );
 		$this->label              = sanitize_text_field( $data['label'] ?? $this->domain );
-		$this->format             = in_array( $data['format'] ?? 'path', [ 'path', 'query' ], true ) ? $data['format'] : 'path';
+		$this->format             = in_array( $data['format'] ?? 'path', [ 'path', 'query' ], true ) ? ( $data['format'] ?? 'path' ) : 'path';
 		$this->affiliate_path     = sanitize_text_field( $data['affiliate_path'] ?? '' );
 		$this->query_params       = $this->sanitize_query_params( $data['query_params'] ?? [] );
 		$this->enabled            = (bool) ( $data['enabled'] ?? true );
 		$this->exclude_paths      = $this->sanitize_paths( $data['exclude_paths'] ?? [] );
 		$this->include_subdomains = (bool) ( $data['include_subdomains'] ?? true );
+		$this->tags               = $this->sanitize_tags( $data['tags'] ?? [] );
 	}
 
 	/**
@@ -178,6 +186,25 @@ class Rule {
 	}
 
 	/**
+	 * Get rule tags.
+	 *
+	 * @return array<string>
+	 */
+	public function get_tags(): array {
+		return $this->tags;
+	}
+
+	/**
+	 * Check if rule has a specific tag.
+	 *
+	 * @param string $tag Tag to check.
+	 * @return bool
+	 */
+	public function has_tag( string $tag ): bool {
+		return in_array( strtolower( $tag ), array_map( 'strtolower', $this->tags ), true );
+	}
+
+	/**
 	 * Convert rule to array for storage.
 	 *
 	 * @return array<string, mixed>
@@ -193,6 +220,7 @@ class Rule {
 			'enabled'            => $this->enabled,
 			'exclude_paths'      => $this->exclude_paths,
 			'include_subdomains' => $this->include_subdomains,
+			'tags'               => $this->tags,
 		];
 	}
 
@@ -216,6 +244,8 @@ class Rule {
 
 		if ( empty( $this->domain ) ) {
 			$errors[] = __( 'Domain is required.', 'affiliate-link-injector' );
+		} elseif ( ! $this->is_valid_domain( $this->domain ) ) {
+			$errors[] = __( 'Invalid domain format.', 'affiliate-link-injector' );
 		}
 
 		if ( 'path' === $this->format && empty( $this->affiliate_path ) ) {
@@ -239,6 +269,17 @@ class Rule {
 	}
 
 	/**
+	 * Check if domain format is valid.
+	 *
+	 * @param string $domain Domain to validate.
+	 * @return bool True if valid domain format.
+	 */
+	private function is_valid_domain( string $domain ): bool {
+		// Allow domains like: example.com, sub.example.com, example.co.uk, example.com:8080.
+		return (bool) preg_match( '/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(:\d+)?$/i', $domain );
+	}
+
+	/**
 	 * Sanitize domain input.
 	 *
 	 * @param string $domain Raw domain input.
@@ -249,7 +290,8 @@ class Rule {
 		$domain = preg_replace( '#^https?://#i', '', $domain );
 		// Remove trailing slashes and paths.
 		$domain = preg_replace( '#/.*$#', '', $domain );
-		// Remove www. prefix for consistency (optional - could be configurable).
+		// Note: www. prefix removal is commented out - could be made configurable.
+		// phpcs:ignore Squiz.Commenting.InlineComment.InvalidEndChar
 		// $domain = preg_replace( '#^www\.#i', '', $domain );
 
 		return strtolower( trim( $domain ) );
@@ -281,13 +323,34 @@ class Rule {
 	 * @return array<string> Sanitized paths.
 	 */
 	private function sanitize_paths( array $paths ): array {
-		return array_filter(
-			array_map(
-				function ( $path ) {
-					return '/' . trim( sanitize_text_field( $path ), '/' );
-				},
-				$paths
+		return array_values(
+			array_filter(
+				array_map(
+					function ( $path ) {
+						$sanitized = trim( sanitize_text_field( $path ), '/' );
+						return ! empty( $sanitized ) ? '/' . $sanitized : '';
+					},
+					$paths
+				)
 			)
 		);
+	}
+
+	/**
+	 * Sanitize tag list.
+	 *
+	 * @param array $tags Raw tags.
+	 * @return array<string> Sanitized unique tags.
+	 */
+	private function sanitize_tags( array $tags ): array {
+		$sanitized = array_map(
+			function ( $tag ) {
+				return trim( sanitize_text_field( $tag ) );
+			},
+			$tags
+		);
+
+		// Remove empty and duplicate tags.
+		return array_values( array_unique( array_filter( $sanitized ) ) );
 	}
 }

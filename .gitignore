@@ -17,3 +17,22 @@ Thumbs.db
 
 # Test files
 test-setup.php
+.phpunit.result.cache
+
+# Utility scripts
+run-phpcs.sh
+
+# Composer
+vendor/
+composer.lock
+
+# Playwright
+/test-results/
+/playwright-report/
+/playwright/.cache/
+
+# Package lock
+package-lock.json
+
+# Build output (generated during release)
+build/

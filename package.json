@@ -1,0 +1,38 @@
+{
+	"name": "affiliate-link-injector",
+	"version": "1.1.0",
+	"description": "Affiliate Link Injector WordPress plugin with React admin UI",
+	"private": true,
+	"scripts": {
+		"build": "wp-scripts build",
+		"start": "wp-scripts start",
+		"env:start": "wp-env start",
+		"env:stop": "wp-env stop",
+		"env:destroy": "wp-env destroy",
+		"env:clean": "wp-env clean",
+		"env:cli": "wp-env run cli",
+		"test:js": "wp-scripts test-unit-js",
+		"test:js:watch": "wp-scripts test-unit-js --watch",
+		"test:e2e": "playwright test",
+		"test:e2e:ui": "playwright test --ui",
+		"test:e2e:headed": "playwright test --headed",
+		"test:e2e:debug": "playwright test --debug",
+		"test:setup": "wp-env start && npm run test:seed",
+		"test:seed": "wp-env run cli 'wp plugin activate affiliate-link-injector' && wp-env run cli 'wp rewrite structure /%postname%/' && node tests/e2e/seed-test-data.js"
+	},
+	"dependencies": {
+		"@wordpress/api-fetch": "^7.0.0",
+		"@wordpress/components": "^28.0.0",
+		"@wordpress/element": "^6.0.0",
+		"@wordpress/i18n": "^5.0.0",
+		"@wordpress/notices": "^5.0.0"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.40.0",
+		"@testing-library/jest-dom": "^6.9.1",
+		"@testing-library/react": "^14.3.1",
+		"@testing-library/user-event": "^14.6.1",
+		"@wordpress/env": "^9.0.0",
+		"@wordpress/scripts": "^28.0.0"
+	}
+}

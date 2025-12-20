@@ -1,14 +1,21 @@
 <?php
 /**
  * Plugin Name:       Affiliate Link Injector
+ * Plugin URI:        https://github.com/code-atlantic/affiliate-link-injector
  * Description:       Automatically appends affiliate tracking parameters to links targeting specific domains across all content contexts (Gutenberg, Bricks Builder, widgets, etc.).
  * Version:           1.0.0
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            Daniel Iser
+ * Author URI:        https://danieliser.com
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       affiliate-link-injector
+ *
+ * GitHub Plugin URI: https://github.com/code-atlantic/affiliate-link-injector
+ * GitHub Branch:     main
+ * Primary Branch:    main
+ * Release Asset:     true
  *
  * @package AffiliateLink
  */
@@ -44,7 +51,7 @@ spl_autoload_register(
 		$relative_path = str_replace( '\\', '/', $relative_class );
 
 		// Build file path: class-{name}.php format.
-		$parts     = explode( '/', $relative_path );
+		$parts      = explode( '/', $relative_path );
 		$class_file = 'class-' . strtolower( str_replace( '_', '-', array_pop( $parts ) ) ) . '.php';
 
 		if ( ! empty( $parts ) ) {
@@ -75,8 +82,17 @@ function init(): void {
 	$processor = new Processor( $storage );
 
 	// Register hooks for content filtering.
-	$hooks = new Hooks( $processor );
+	$hooks = new Hooks( $processor, $storage );
 	$hooks->register();
+
+	// Register REST API routes (must be registered for both admin and frontend).
+	add_action(
+		'rest_api_init',
+		function () use ( $storage ) {
+			$controller = new REST_Controller( $storage );
+			$controller->register_routes();
+		}
+	);
 
 	// Initialize admin interface (only in admin context).
 	if ( is_admin() ) {
