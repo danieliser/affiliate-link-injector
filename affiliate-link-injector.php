@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name:       Affiliate Link Injector
- * Plugin URI:        https://github.com/code-atlantic/affiliate-link-injector
+ * Plugin URI:        https://github.com/danieliser/affiliate-link-injector
  * Description:       Automatically appends affiliate tracking parameters to links targeting specific domains across all content contexts (Gutenberg, Bricks Builder, widgets, etc.).
- * Version:           1.0.2
+ * Version:           1.0.3
  * Requires at least: 6.2
  * Requires PHP:      8.0
  * Author:            Daniel Iser
@@ -12,7 +12,7 @@
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       affiliate-link-injector
  *
- * GitHub Plugin URI: https://github.com/code-atlantic/affiliate-link-injector
+ * GitHub Plugin URI: https://github.com/danieliser/affiliate-link-injector
  * GitHub Branch:     main
  * Primary Branch:    main
  * Release Asset:     true
@@ -27,7 +27,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Plugin constants.
-define( 'AFFILIATE_LINK_VERSION', '1.0.2' );
+define( 'AFFILIATE_LINK_VERSION', '1.0.3' );
 define( 'AFFILIATE_LINK_FILE', __FILE__ );
 define( 'AFFILIATE_LINK_PATH', plugin_dir_path( __FILE__ ) );
 define( 'AFFILIATE_LINK_URL', plugin_dir_url( __FILE__ ) );

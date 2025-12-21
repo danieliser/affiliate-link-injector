@@ -852,7 +852,7 @@ class RESTControllerTest extends TestCase {
 
 		// Mock AFFILIATE_LINK_VERSION constant
 		if ( ! defined( 'AFFILIATE_LINK_VERSION' ) ) {
-			define( 'AFFILIATE_LINK_VERSION', '1.0.2' );
+			define( 'AFFILIATE_LINK_VERSION', '1.0.3' );
 		}
 
 		$request  = new MockWPRESTRequest();

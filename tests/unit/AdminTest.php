@@ -58,7 +58,7 @@ class AdminTest extends TestCase {
 			define( 'AFFILIATE_LINK_URL', 'http://example.com/wp-content/plugins/affiliate-link-injector/' );
 		}
 		if ( ! defined( 'AFFILIATE_LINK_VERSION' ) ) {
-			define( 'AFFILIATE_LINK_VERSION', '1.0.2' );
+			define( 'AFFILIATE_LINK_VERSION', '1.0.3' );
 		}
 	}
 
