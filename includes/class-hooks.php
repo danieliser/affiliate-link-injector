@@ -65,45 +65,52 @@ class Hooks {
 
 		// === GUTENBERG BLOCKS ===
 		// Process all block output (priority 999 = late, after other filters).
-		add_filter( 'render_block', [ $this, 'process_block' ], 999, 2 );
+		add_filter( 'render_block', array( $this, 'process_block' ), 999, 2 );
 
 		// === BRICKS BUILDER ===
 		// Process Bricks rendered content.
-		add_filter( 'bricks/frontend/render_data', [ $this, 'process_bricks' ], 999, 3 );
+		add_filter( 'bricks/frontend/render_data', array( $this, 'process_bricks' ), 999, 3 );
 
 		// === CLASSIC EDITOR / GENERAL CONTENT ===
 		// Process the_content (after shortcodes, priority 15).
-		add_filter( 'the_content', [ $this, 'process_content' ], 15 );
+		add_filter( 'the_content', array( $this, 'process_content' ), 15 );
 
 		// === WIDGETS ===
-		add_filter( 'widget_text', [ $this, 'process_widget' ], 15 );
-		add_filter( 'widget_text_content', [ $this, 'process_widget' ], 15 );
-		add_filter( 'widget_block_content', [ $this, 'process_widget' ], 15 );
+		add_filter( 'widget_text', array( $this, 'process_widget' ), 15 );
+		add_filter( 'widget_text_content', array( $this, 'process_widget' ), 15 );
+		add_filter( 'widget_block_content', array( $this, 'process_widget' ), 15 );
 
 		// === EXCERPTS ===
-		add_filter( 'the_excerpt', [ $this, 'process_content' ], 15 );
-		add_filter( 'get_the_excerpt', [ $this, 'process_content' ], 15 );
+		add_filter( 'the_excerpt', array( $this, 'process_content' ), 15 );
+		add_filter( 'get_the_excerpt', array( $this, 'process_content' ), 15 );
 
 		// === COMMENTS ===
-		add_filter( 'comment_text', [ $this, 'process_comment' ], 15 );
+		add_filter( 'comment_text', array( $this, 'process_comment' ), 15 );
 
 		// === REST API ===
-		add_filter( 'rest_prepare_post', [ $this, 'process_rest_post' ], 15, 3 );
-		add_filter( 'rest_prepare_page', [ $this, 'process_rest_post' ], 15, 3 );
+		add_filter( 'rest_prepare_post', array( $this, 'process_rest_post' ), 15, 3 );
+		add_filter( 'rest_prepare_page', array( $this, 'process_rest_post' ), 15, 3 );
 
 		// === OUTPUT BUFFER (Optional fallback) ===
 		// This catches anything not processed by specific hooks.
-		add_action( 'template_redirect', [ $this, 'maybe_start_output_buffer' ] );
+		add_action( 'template_redirect', array( $this, 'maybe_start_output_buffer' ) );
 	}
 
 	/**
 	 * Process Gutenberg block content.
 	 *
-	 * @param string $content Block HTML content.
-	 * @param array  $block   Block data array.
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $content Block HTML content.
+	 * @param mixed $block   Block data array.
 	 * @return string Processed content.
 	 */
-	public function process_block( string $content, array $block ): string {
+	public function process_block( $content, $block = array() ): string {
+		// Defensive: ensure we have a string.
+		if ( ! is_string( $content ) ) {
+			return is_scalar( $content ) ? (string) $content : '';
+		}
+
 		// Skip in admin context.
 		if ( $this->should_skip() ) {
 			return $content;
@@ -115,22 +122,36 @@ class Hooks {
 	/**
 	 * Process Bricks Builder content.
 	 *
-	 * @param string       $content Rendered content.
-	 * @param WP_Post|null $post    Current post object (null for headers/footers).
-	 * @param string       $area    Area being rendered (header, content, footer).
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $content Rendered content.
+	 * @param mixed $post    Current post object (may be null for headers/footers).
+	 * @param mixed $area    Area being rendered (header, content, footer).
 	 * @return string Processed content.
 	 */
-	public function process_bricks( string $content, ?WP_Post $post, string $area ): string {
+	public function process_bricks( $content, $post = null, $area = '' ): string {
+		// Defensive: ensure we have a string.
+		if ( ! is_string( $content ) ) {
+			return is_scalar( $content ) ? (string) $content : '';
+		}
+
 		return $this->safe_process( $content );
 	}
 
 	/**
 	 * Process the_content filter.
 	 *
-	 * @param string $content Post content.
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $content Post content.
 	 * @return string Processed content.
 	 */
-	public function process_content( string $content ): string {
+	public function process_content( $content ): string {
+		// Defensive: ensure we have a string.
+		if ( ! is_string( $content ) ) {
+			return is_scalar( $content ) ? (string) $content : '';
+		}
+
 		if ( $this->should_skip() ) {
 			return $content;
 		}
@@ -141,41 +162,62 @@ class Hooks {
 	/**
 	 * Process widget content.
 	 *
-	 * @param string $content Widget content.
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $content Widget content.
 	 * @return string Processed content.
 	 */
-	public function process_widget( string $content ): string {
+	public function process_widget( $content ): string {
+		// Defensive: ensure we have a string.
+		if ( ! is_string( $content ) ) {
+			return is_scalar( $content ) ? (string) $content : '';
+		}
+
 		return $this->safe_process( $content );
 	}
 
 	/**
 	 * Process comment content.
 	 *
-	 * @param string $content Comment content.
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $content Comment content.
 	 * @return string Processed content.
 	 */
-	public function process_comment( string $content ): string {
+	public function process_comment( $content ): string {
+		// Defensive: ensure we have a string.
+		if ( ! is_string( $content ) ) {
+			return is_scalar( $content ) ? (string) $content : '';
+		}
+
 		return $this->safe_process( $content );
 	}
 
 	/**
 	 * Process REST API post response.
 	 *
-	 * @param WP_REST_Response $response Response object.
-	 * @param WP_Post          $post     Post object.
-	 * @param WP_REST_Request  $request  Request object.
-	 * @return WP_REST_Response Modified response.
+	 * Uses defensive typing for WordPress ecosystem compatibility.
+	 *
+	 * @param mixed $response Response object.
+	 * @param mixed $post     Post object.
+	 * @param mixed $request  Request object.
+	 * @return WP_REST_Response|mixed Modified response or original if invalid.
 	 */
-	public function process_rest_post( WP_REST_Response $response, WP_Post $post, WP_REST_Request $request ): WP_REST_Response {
+	public function process_rest_post( $response, $post = null, $request = null ) {
+		// Defensive: ensure we have the expected types.
+		if ( ! $response instanceof WP_REST_Response ) {
+			return $response;
+		}
+
 		$data = $response->get_data();
 
 		// Process content field.
-		if ( isset( $data['content']['rendered'] ) ) {
+		if ( isset( $data['content']['rendered'] ) && is_string( $data['content']['rendered'] ) ) {
 			$data['content']['rendered'] = $this->safe_process( $data['content']['rendered'] );
 		}
 
 		// Process excerpt field.
-		if ( isset( $data['excerpt']['rendered'] ) ) {
+		if ( isset( $data['excerpt']['rendered'] ) && is_string( $data['excerpt']['rendered'] ) ) {
 			$data['excerpt']['rendered'] = $this->safe_process( $data['excerpt']['rendered'] );
 		}
 
@@ -200,7 +242,7 @@ class Hooks {
 			return;
 		}
 
-		ob_start( [ $this, 'process_output_buffer' ] );
+		ob_start( array( $this, 'process_output_buffer' ) );
 	}
 
 	/**

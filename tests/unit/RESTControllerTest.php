@@ -852,7 +852,7 @@ class RESTControllerTest extends TestCase {
 
 		// Mock AFFILIATE_LINK_VERSION constant
 		if ( ! defined( 'AFFILIATE_LINK_VERSION' ) ) {
-			define( 'AFFILIATE_LINK_VERSION', '1.0.0' );
+			define( 'AFFILIATE_LINK_VERSION', '1.0.2' );
 		}
 
 		$request  = new MockWPRESTRequest();
@@ -862,7 +862,7 @@ class RESTControllerTest extends TestCase {
 		$data = $response->get_data();
 
 		$this->assertEquals( 'healthy', $data['status'] );
-		$this->assertEquals( '1.0.0', $data['version'] );
+		$this->assertEquals( AFFILIATE_LINK_VERSION, $data['version'] );
 		$this->assertEquals( 10, $data['rules_count'] );
 		$this->assertEquals( 8, $data['enabled_count'] );
 		$this->assertTrue( $data['cache_active'] );
