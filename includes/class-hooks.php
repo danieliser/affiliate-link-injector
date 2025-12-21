@@ -115,12 +115,12 @@ class Hooks {
 	/**
 	 * Process Bricks Builder content.
 	 *
-	 * @param string  $content Rendered content.
-	 * @param WP_Post $post    Current post object.
-	 * @param string  $area    Area being rendered (header, content, footer).
+	 * @param string       $content Rendered content.
+	 * @param WP_Post|null $post    Current post object (null for headers/footers).
+	 * @param string       $area    Area being rendered (header, content, footer).
 	 * @return string Processed content.
 	 */
-	public function process_bricks( string $content, WP_Post $post, string $area ): string {
+	public function process_bricks( string $content, ?WP_Post $post, string $area ): string {
 		return $this->safe_process( $content );
 	}
 
